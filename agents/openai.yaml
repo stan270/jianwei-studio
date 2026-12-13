@@ -1,0 +1,4 @@
+interface:
+  display_name: "见微片场 · Jianwei Studio"
+  short_description: "把科学问题拍成看得懂的实验，编排分镜、旁白、声音与逐帧验收。"
+  default_prompt: "用 $jianwei-studio 策划一期中文竖屏科普。让观众先猜结果，再用一个看得清的动作讲明白原理。"

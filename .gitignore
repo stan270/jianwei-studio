@@ -1,0 +1,25 @@
+# Keep working episodes, generated media and local settings outside the source tree.
+*
+!/.gitignore
+!/.gitattributes
+!/LICENSE
+!/README.md
+!/SKILL.md
+!/agents/
+!/agents/openai.yaml
+!/assets/
+!/assets/episode.json
+!/assets/制作记录.md
+!/examples/
+!/examples/rope/
+!/examples/rope/episode.json
+!/references/
+!/references/制作手册.md
+!/references/工程操作.md
+!/references/实验示例.md
+!/scripts/
+!/scripts/episode.py
+!/scripts/film.py
+!/scripts/media.py
+!/tests/
+!/tests/test_workflow.py
