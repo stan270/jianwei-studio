@@ -1,6 +1,7 @@
 ---
 name: jianwei-studio
 description: 为中文科普短片设计可见的实验、分镜和原创旁白，编排帧级时间线、样片、声音与字幕，检查成片或局部返修。适合把数学推导、结构原理和反直觉现象讲成观众能看懂的短故事。
+license: MIT
 ---
 
 # 见微片场 · Jianwei Studio
