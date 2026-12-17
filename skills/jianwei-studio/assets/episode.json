@@ -10,7 +10,7 @@
     "audio_rate": 48000
   },
   "story": {
-    "audience": "第一次遇到这个问题的普通观众",
+    "audience": "General viewers encountering this question for the first time",
     "question": "",
     "guess": "",
     "test": "",
@@ -21,15 +21,15 @@
   "continuity": {
     "subject": "",
     "space": "",
-    "light": "单一主光方向，动作读得清，边缘有轮廓光",
+    "light": "One key light direction, clear action and rim lighting",
     "scale": "",
-    "palette": "深蓝冷调环境，暖色只标注关键变化",
+    "palette": "Cool deep blue surroundings, with warm colors reserved for key changes",
     "sound": ""
   },
   "voice": {
-    "profile": "原创普通话近讲，像在身边一起做实验。提问带好奇，报数清楚，结尾留反应。",
+    "profile": "Original close-miked Mandarin narration, as if doing the experiment together. Ask with curiosity, articulate numbers clearly and leave time for a reaction at the end.",
     "source": "",
-    "scope": "未授权新增费用、上传原声或对外发布",
+    "scope": "No authorization for new charges, uploading original voices or external publication",
     "audition": ""
   },
   "facts": [],
@@ -37,9 +37,9 @@
     {
       "id": "S01",
       "frames": 30,
-      "beat": "开场",
-      "name": "先见后果",
-      "goal": "第一帧有什么不对劲？",
+      "beat": "Opening",
+      "name": "Show the consequence first",
+      "goal": "What looks wrong in the first frame?",
       "action": "",
       "camera": "",
       "hold": "",
@@ -51,9 +51,9 @@
     {
       "id": "S02",
       "frames": 82,
-      "beat": "设问",
-      "name": "让人猜一次",
-      "goal": "让两个待比较的对象同框，问题能复述吗？",
+      "beat": "Question",
+      "name": "Invite a prediction",
+      "goal": "With both objects in the same frame, can viewers repeat the question?",
       "action": "",
       "camera": "",
       "hold": "",
@@ -65,9 +65,9 @@
     {
       "id": "S03",
       "frames": 96,
-      "beat": "条件",
-      "name": "建立参照",
-      "goal": "哪个量已知，哪个条件保持不变？",
+      "beat": "Conditions",
+      "name": "Establish a reference",
+      "goal": "Which quantity is known and which condition stays fixed?",
       "action": "",
       "camera": "",
       "hold": "",
@@ -79,9 +79,9 @@
     {
       "id": "S04",
       "frames": 105,
-      "beat": "实验",
-      "name": "只改一个条件",
-      "goal": "去掉旁白，能看出什么变了？",
+      "beat": "Experiment",
+      "name": "Change just one condition",
+      "goal": "What visibly changes with the narration muted?",
       "action": "",
       "camera": "",
       "hold": "",
@@ -93,9 +93,9 @@
     {
       "id": "S05",
       "frames": 115,
-      "beat": "解释",
-      "name": "最小可见例子",
-      "goal": "把因果拆成几次看得清的动作，答案怎样出现？",
+      "beat": "Explanation",
+      "name": "Smallest visible example",
+      "goal": "Break cause and effect into clear actions. How does the answer emerge?",
       "action": "",
       "camera": "",
       "hold": "",
@@ -107,9 +107,9 @@
     {
       "id": "S06",
       "frames": 156,
-      "beat": "回代",
-      "name": "带回原问题",
-      "goal": "同一条规律怎样解释真实量级？",
+      "beat": "Substitution",
+      "name": "Return to the original problem",
+      "goal": "How does the same rule explain the real magnitude?",
       "action": "",
       "camera": "",
       "hold": "",
@@ -121,9 +121,9 @@
     {
       "id": "S07",
       "frames": 120,
-      "beat": "揭晓",
-      "name": "实物给出答案",
-      "goal": "机械或物理动作如何先于字幕说明结论？",
+      "beat": "Reveal",
+      "name": "Let the object show the answer",
+      "goal": "How does a mechanical or physical action show the conclusion before the subtitles do?",
       "action": "",
       "camera": "",
       "hold": "",
@@ -135,9 +135,9 @@
     {
       "id": "S08",
       "frames": 170,
-      "beat": "后果",
-      "name": "角色遭遇后果",
-      "goal": "角色的反应和解释有没有混成错误因果？",
+      "beat": "Consequence",
+      "name": "The character experiences the result",
+      "goal": "Could viewers confuse the character’s reaction with the explanation and infer a false cause?",
       "action": "",
       "camera": "",
       "hold": "",
@@ -149,9 +149,9 @@
     {
       "id": "S09",
       "frames": 86,
-      "beat": "回扣",
-      "name": "回到第一帧",
-      "goal": "最后一个动作能否解开开头的悬念？",
+      "beat": "Callback",
+      "name": "Return to the first frame",
+      "goal": "Does the last action resolve the opening mystery?",
       "action": "",
       "camera": "",
       "hold": "",
@@ -164,5 +164,5 @@
   "lines": [],
   "events": [],
   "listen": [],
-  "notes": "这里只给节奏起点。可以拆、并、增减镜头。给每个镜头填写可观察到的动作和结果，按实录重排时长。"
+  "notes": "This is a starting rhythm. Split, merge, add or remove shots. Give each shot an observable action and result, then adjust timing to the actual recording."
 }

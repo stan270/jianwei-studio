@@ -1,23 +1,23 @@
 ---
 name: jianwei-studio
-description: 为中文科普短片设计可见的实验、分镜和原创旁白，编排帧级时间线、样片、声音与字幕，检查成片或局部返修。适合把数学推导、结构原理和反直觉现象讲成观众能看懂的短故事。
+description: Design visible experiments, storyboards and original narration for Chinese science short films. Plan frame-level timelines, previews, sound and subtitles, check finished films and revise individual passages. Use for short, accessible stories about mathematical derivations, structural principles and counterintuitive phenomena.
 license: MIT
 ---
 
-# 见微片场 · Jianwei Studio
+# Jianwei Studio · 见微片场
 
-先确定这次做到选题、逐镜稿、试片、整片还是局部返修。沿用已有项目确认过的画幅、帧率、音色、角色和视觉约定。只要求策划时停在对应阶段。
+First establish whether the task covers topic selection, a shot-by-shot script, a proof, a complete film or a local revision. Follow the project's approved frame dimensions, frame rate, voice, characters and visual conventions. Stop at the requested stage for planning-only tasks. Write narration and dialogue subtitles in Chinese.
 
-## 编排
+## Production workflow
 
-1. 按[制作手册](references/制作手册.md)写出观众的直觉、实验、结论与例外。核实每个数字的来源、单位和条件。必要时查新资料并独立复算。
-2. 找一个静音时仍然看得懂的动作。用同一个尺度和参照物表示变化。优先试拍最难解释的一镜，再接前后各一镜。需要示范时读[同一根绳的实验](references/实验示例.md)与[示例制作单](examples/rope/episode.json)。
-3. 把镜头、旁白、声音事件分别排在一条整数帧时间轴上。没有实录时标注估时。收到实录后重排气口，保留可替换的字幕、读数和音轨。只修改指定段落时先保存基准，列出影响范围与接缝。
-4. 按[工程操作](references/工程操作.md)调用本技能目录下的 `scripts/film.py`。每集在独立工作目录维护 `episode.json`，生成的表格供检查。通用脚本负责排期、静帧预演、视频装配和检测。素材、三维动作、录音及配乐需按题目另行制作。
-5. 依次检查静音画面、纯声音、带声片段和最终输出。用目标设备实看，区分实际测量、主观判断和未验证项。流量假设要等发布数据验证。
+1. Follow the [production handbook](references/制作手册.md) to describe the audience's intuition, the experiment, the conclusion and exceptions. Verify each number's source, units and conditions. Consult new sources and recalculate independently when needed.
+2. Find an action that makes sense on mute. Show changes using the same scale and reference object. Test the hardest shot first, then add one shot on either side. For a demonstration, see the [rope experiment](references/实验示例.md) and [sample episode plan](examples/rope/episode.json).
+3. Schedule shots, narration and sound events separately on a shared integer-frame timeline. Mark estimates when recordings are unavailable. Once recorded, adjust breath pauses and keep subtitles, readouts and audio tracks replaceable. For a limited revision, save the base version first and list affected material and adjoining cuts.
+4. Follow the [operations guide](references/工程操作.md) to run `scripts/film.py` from this skill directory. Maintain an `episode.json` in a separate working directory per episode. Review the generated tables. The general scripts handle scheduling, still previews, video assembly and checks. Create assets, 3D motion, recordings and music separately for each topic.
+5. Review muted visuals, audio alone, clips with sound and final output in that order. Watch on the target device. Distinguish measurements, subjective judgments and unverified items. Wait for publication data to test traffic hypotheses.
 
-## 交付与隐私
+## Delivery and privacy
 
-先给本阶段能阅读或播放的产物，列出关键秒点和源文件。说明资料依据、示意边界、音色来源、实测结果及限制。没有声音时可交明确标记的静音预演。
+Lead with the readable or playable result for this stage. List key times in seconds and source files. Explain the supporting evidence, limits of illustrations, voice source, measured results and constraints. If audio is unavailable, a clearly labeled silent preview is acceptable.
 
-在项目允许的范围内使用素材。外部提交、额外费用、真人声音处理和公开发布分别核对授权。只用通用示例演示操作，不将个人录音、账号信息、真实项目路径或未发布素材写入共享模板或公开仓库。
+Use assets within project permissions. Verify authorization separately for external submissions, additional costs, processing real people's voices and public release. Demonstrate procedures only with generic examples. Keep personal recordings, account information, real project paths and unpublished material out of shared templates and public repositories.

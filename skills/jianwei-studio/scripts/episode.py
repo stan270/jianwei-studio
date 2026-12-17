@@ -23,9 +23,9 @@ def need(ok, message):
 
 def one(obj, key, where, required=True):
     val = obj.get(key, "")
-    need(isinstance(val, str), f"{where}.{key} 应为文字")
+    need(isinstance(val, str), f"{where}.{key} must be text")
     if required:
-        need(val.strip(), f"{where}.{key} 缺少内容")
+        need(val.strip(), f"{where}.{key} is missing content")
     return val.strip()
 
 
@@ -34,8 +34,8 @@ def read(p):
     try:
         data = json.loads(p.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-        raise Issue(f"不能读取 {p}。{exc}") from exc
-    need(isinstance(data, dict), f"{p} 顶层应是对象")
+        raise Issue(f"Cannot read {p}. {exc}") from exc
+    need(isinstance(data, dict), f"The top level of {p} must be an object")
     return data
 
 
@@ -60,7 +60,7 @@ def write_once(path, data):
     path = Path(path)
     blob = data.encode("utf8") if isinstance(data, str) else data
     if path.exists():
-        need(path.is_file() and path.read_bytes() == blob, f"{path} 有不同内容，请用新的输出目录。")
+        need(path.is_file() and path.read_bytes() == blob, f"{path} contains different data. Use a new output directory.")
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("xb") as f:
@@ -69,7 +69,7 @@ def write_once(path, data):
 
 def fresh(out):
     out = Path(out).resolve()
-    need(not out.exists(), f"已存在 {out}。保留现有内容，指定一个未使用的目录。")
+    need(not out.exists(), f"{out} already exists. Keep the existing files and specify an unused directory.")
     out.mkdir(parents=True, exist_ok=False)
     return out
 
@@ -119,37 +119,37 @@ def unique(group, label):
         key = one(item, "id", label)
         need(
             re.fullmatch(r"[A-Za-z][a-zA-Z0-9_-]{0,47}", key) and key == item["id"],
-            f"{label} 的 id 应以英文字母开头，仅用英文、数字、短横线或下划线。收到 {key!r}",
+            f"Each {label} id must start with an English letter and contain only English letters, digits, hyphens or underscores. Received {key!r}",
         )
         need(
             not re.fullmatch(r"(?:con|prn|aux|nul|com\d|lpt\d)", key, re.IGNORECASE),
-            f"不能用 Windows 保留名称 {key}",
+            f"Cannot use Windows reserved name {key}",
         )
-        need(key.casefold() not in ids, f"{label} 的 id 重复 {key}")
+        need(key.casefold() not in ids, f"Duplicate {label} id {key}")
         ids.add(key.casefold())
 
 
 def validate(data, strict=False):
-    need(integer(data.get("schema")) and data["schema"] == 1, "只支持 schema 1")
+    need(integer(data.get("schema")) and data["schema"] == 1, "Only schema 1 is supported")
     for k in ("title", "version"):
         one(data, k, "episode")
     for k in ("format", "story", "voice", "continuity"):
-        need(isinstance(data.get(k), dict), f"{k} 应是对象")
+        need(isinstance(data.get(k), dict), f"{k} must be an object")
     spec = data["format"]
     for k in ("width", "height", "fps", "frames", "audio_rate"):
-        need(integer(spec.get(k)) and spec[k] > 0, f"format.{k} 应为正整数")
+        need(integer(spec.get(k)) and spec[k] > 0, f"format.{k} must be a positive integer")
     fps, frames = spec["fps"], spec["frames"]
     need(
         1 <= fps <= 120 and spec["audio_rate"] == 48000 and 48000 % fps == 0,
-        "本工具用整数帧和 48 kHz，每帧需对应整数个采样点。可选 24、25、30、48、50、60 fps。",
+        "Use whole frames and 48 kHz audio with an integer number of samples per frame. Options include 24, 25, 30, 48, 50 and 60 fps.",
     )
-    need(not (spec["width"] % 2 or spec["height"] % 2), "H.264 yuv420p 画面宽高应为偶数。")
+    need(not (spec["width"] % 2 or spec["height"] % 2), "H.264 yuv420p requires even width and height.")
     for k in ("shots", "facts", "lines", "events", "listen"):
         need(
             isinstance(data.get(k), list) and all(isinstance(x, dict) for x in data[k]),
-            f"{k} 应是对象数组",
+            f"{k} must be an array of objects",
         )
-    need(data["shots"], "请添加镜头。")
+    need(data["shots"], "Add at least one shot.")
     unique(data["shots"], "shots")
     unique(data["facts"], "facts")
     warnings = []
@@ -169,13 +169,13 @@ def validate(data, strict=False):
         for k in ("claim", "basis", "limit"):
             filled(fact, k, fact["id"])
     if not data["facts"]:
-        pending.append("facts（结论、依据与边界）")
+        pending.append("facts (claims, evidence and limits)")
     ids = {x["id"] for x in data["facts"]}
     cursor = 0
     shots = []
     for sh in data["shots"]:
         key = sh["id"]
-        need(integer(sh.get("frames")) and sh["frames"] > 0, f"{key} 缺少正整数 frames")
+        need(integer(sh.get("frames")) and sh["frames"] > 0, f"{key} requires a positive integer for frames")
         for k in ("name", "beat"):
             one(sh, k, key)
         for k in ("goal", "action", "camera", "hold", "cut", "sound"):
@@ -183,59 +183,59 @@ def validate(data, strict=False):
         start = cursor
         cursor += sh["frames"]
         for field, v in (("start", start), ("end", cursor)):
-            need(sh.get(field, v) == v, f"{key}.{field} 与累计帧不符，应为 {v}。只填 frames 即可。")
+            need(sh.get(field, v) == v, f"{key}.{field} must match the cumulative frame count of {v}. You only need to supply frames.")
         refs = sh.get("facts", [])
         need(
             isinstance(refs, list) and all(isinstance(x, str) and x in ids for x in refs),
-            f"{key} 引用了不存在的事实编号 {refs}",
+            f"{key} references unknown fact IDs {refs}",
         )
         screen = one(sh, "screen", key, False)
         if re.search(r"\d|[½⅛¼⅓]", screen) and not refs:
-            pending.append(key + " 的数字缺少事实编号")
+            pending.append(key + " has numbers without fact IDs")
         shots.append(dict(sh, start=start, end=cursor))
-    need(cursor == frames, f"镜头累计 {cursor} 帧，format.frames 写了 {frames} 帧，两者应一致。")
+    need(cursor == frames, f"Shots total {cursor} frames but format.frames specifies {frames}. These counts must match.")
 
     def interval(o, label):
         a, b = o.get("start"), o.get("end")
         need(
             integer(a) and integer(b) and 0 <= a < b <= frames,
-            f"{label} 的区间无效 [{a},{b})，全片共 {frames} 帧",
+            f"Invalid interval [{a},{b}) for {label} in a film of {frames} frames",
         )
 
     end = 0
     if not data["lines"] and data["voice"].get("mode") != "silent":
-        pending.append("lines（对白时间线）")
+        pending.append("lines (dialogue timeline)")
     for i, line in enumerate(data["lines"], 1):
         key = f"lines[{i}]"
         interval(line, key)
-        need(line["start"] >= end, f"{key} 与上一条字幕重叠或次序错误")
+        need(line["start"] >= end, f"{key} overlaps the previous subtitle or is out of order")
         end = line["end"]
         text = one(line, "text", key)
         one(line, "speaker", key)
         need(
-            "\n" not in text and "\r" not in text and "-->" not in text, f"{key} 含换行或字幕时间分隔符"
+            "\n" not in text and "\r" not in text and "-->" not in text, f"{key} contains a line break or subtitle timing separator"
         )
         # A review flag, never a proxy for voice, layout, or comprehension.
         chars = len(re.sub(r"[，。！？、；,.！\s]", "", text))
         if chars * fps / (line["end"] - line["start"]) > 8.5:
-            warnings.append(f"第 {i} 句较密，按实录听一遍「{text}」")
+            warnings.append(f"Line {i} is dense. Listen to the recording of “{text}”")
         if len(text) > 15:
-            warnings.append(f"第 {i} 句较长，实看手机宽度「{text}」")
+            warnings.append(f"Line {i} is long. Check “{text}” on a phone screen")
         if re.search(r"\d|[½⅛¼⅓]", text) and not any(
             s.get("facts") and overlaps(s["start"], s["end"], line) for s in shots
         ):
-            pending.append(f"第 {i} 句的数字未关联事实")
+            pending.append(f"Numbers in line {i} lack a linked fact")
     for i, event in enumerate(data["events"], 1):
-        need(integer(event.get("frame")) and 0 <= event["frame"] < frames, f"事件 {i} 越界")
+        need(integer(event.get("frame")) and 0 <= event["frame"] < frames, f"Event {i} is out of bounds")
         for k in ("type", "text"):
-            one(event, k, f"事件 {i}")
+            one(event, k, f"Event {i}")
     for i, part in enumerate(data["listen"], 1):
-        interval(part, f"听音段 {i}")
-        one(part, "name", f"听音段 {i}")
+        interval(part, f"Listening segment {i}")
+        one(part, "name", f"Listening segment {i}")
     if not data["listen"]:
-        warnings.append("尚未选择代表旁白、细微动作和高潮的听音区间。")
+        warnings.append("No listening segments selected for narration, subtle actions and the climax.")
     if strict and pending:
-        raise Issue("制作单还有待填内容。\n" + "\n".join(pending))
+        raise Issue("The episode plan is incomplete.\n" + "\n".join(pending))
     return shots, pending, warnings
 
 
@@ -259,11 +259,11 @@ def scaffold(out, title, seconds_, fps, brief=None):
     b = read(brief) if brief else {}
     need(
         b.get("scope") != "只改指定片段",
-        "这是一份返修单。请用 revise 明确基准目录，避免丢失旧版时间线。",
+        "This is a revision brief. Use revise and specify the base directory to preserve the previous timeline.",
     )
     data["title"] = title or b.get("title", "")
     if not data["title"]:
-        raise Issue("给出 --title 或含 title 的 --brief JSON。")
+        raise Issue("Supply --title or a --brief JSON file containing title.")
     data["story"]["question"] = b.get("question", data["title"])
     for key in ("audience", "guess", "test", "answer", "limit", "return"):
         if key in b:
@@ -281,15 +281,15 @@ def scaffold(out, title, seconds_, fps, brief=None):
         if b.get(origin):
             data[target] = one(b, origin, "brief")
     fps = fps if fps is not None else b.get("fps", 24)
-    need(integer(fps) and fps > 0, "帧率应为正整数")
+    need(integer(fps) and fps > 0, "Frame rate must be a positive integer")
     try:
         dur = Decimal(str(seconds_ if seconds_ is not None else b.get("seconds", 40)))
-        need(dur.is_finite() and 0 < dur <= 86400, "时长应为正数，且不超过一天")
+        need(dur.is_finite() and 0 < dur <= 86400, "Duration must be positive and cannot exceed one day")
         frames = int((dur * fps).to_integral_value(rounding=ROUND_HALF_UP))
     except ArithmeticError as err:
-        raise Issue("时长应为数字") from err
+        raise Issue("Duration must be numeric") from err
     weights = [s["frames"] for s in data["shots"]]
-    need(frames >= len(weights), "预设含九个节拍，请至少分配九帧。")
+    need(frames >= len(weights), "Allocate at least nine frames for the nine preset beats.")
     data["format"].update(fps=fps, frames=frames)
     base = sum(weights)
     lengths = [max(1, frames * v // base) for v in weights]
@@ -312,21 +312,21 @@ def create_episode(out, data):
     template = (SKILL / "assets" / "制作记录.md").read_text(encoding="utf8")
     spec = data["format"]
     fps = spec["fps"]
-    duration = f"{spec['frames']} 帧 · {seconds(spec['frames'], fps)} 秒 · {fps} fps"
+    duration = f"{spec['frames']} frames · {seconds(spec['frames'], fps)} seconds · {fps} fps"
     fields = {
         "TITLE": data["title"],
-        "SCOPE": data.get("requested_stage", "按当前任务范围"),
+        "SCOPE": data.get("requested_stage", "Current task scope"),
         "VERSION": data["version"],
         "FORMAT": duration,
     }
     memo = re.sub(r"\{\{([A-Z]+)\}\}", lambda match: fields[match[1]], template)
     for key, label in (
-        ("prior_version", "此前版本"),
-        ("change_request", "这次修改"),
-        ("request_notes", "补充要求"),
+        ("prior_version", "Previous version"),
+        ("change_request", "Requested change"),
+        ("request_notes", "Additional requirements"),
     ):
         if data.get(key):
-            memo += f"\n**{label}**　{data[key]}\n"
+            memo += f"\n**{label}**  {data[key]}\n"
     root = fresh(out)
     write_once(root / "episode.json", plain(data))
     write_once(root / "制作记录.md", memo)
@@ -339,25 +339,25 @@ def revise(folder, out, version, request, brief=None):
     base, d, _, _, _ = load(folder)
     if brief:
         b = read(brief)
-        need(b.get("scope") == "只改指定片段", "请选择返修开题单。")
+        need(b.get("scope") == "只改指定片段", "Select a revision brief.")
         request = one(b, "change", "brief")
     else:
         b = {}
-    need(version.strip() and version != d["version"], "请用不同于基准的新版本号。")
-    need(request.strip(), "简述本次改动。")
+    need(version.strip() and version != d["version"], "Use a new version number different from the base version.")
+    need(request.strip(), "Briefly describe the change.")
     d["prior_version"] = f"{base.name} / {d['version']} / {content_id(d)}"
     d.pop("request_notes", None)
     memo = [
-        label + "　" + one(b, k, "brief")
+        label + "  " + one(b, k, "brief")
         for k, label in (
-            ("title", "任务"),
-            ("prior", "指定基准"),
-            ("guess", "第一反应"),
-            ("test", "动作"),
-            ("audience", "观众"),
-            ("keep", "要求保留"),
-            ("voice", "声音"),
-            ("notes", "补充"),
+            ("title", "Task"),
+            ("prior", "Specified base"),
+            ("guess", "First impression"),
+            ("test", "Action"),
+            ("audience", "Audience"),
+            ("keep", "Preserve"),
+            ("voice", "Sound"),
+            ("notes", "Additional notes"),
         )
         if b.get(k)
     ]
@@ -365,7 +365,7 @@ def revise(folder, out, version, request, brief=None):
         d["request_notes"] = "\n".join(memo)
     d["version"] = version
     d["change_request"] = request
-    d["requested_stage"] = "按变更范围修订"
+    d["requested_stage"] = "Revise within the requested scope"
     return create_episode(out, d)
 
 
@@ -412,6 +412,7 @@ def compile_plan(folder, out=None, strict=False):
                 " ".join(sh.get("facts", [])),
             ]
         )
+    # Keep the original CSV column names for existing production workflows.
     heads = [
         "镜号",
         "节拍",
@@ -470,11 +471,11 @@ def compile_plan(folder, out=None, strict=False):
             "",
             d["voice"].get("profile", ""),
             "",
-            "台词只读一遍。跨镜头的台词在分镜表中会重复显示。",
+            "Read each line once. Lines spanning multiple shots appear more than once in the shot list.",
             "",
         ]
         voc.extend(
-            f"- {tsvtime(c['start'], c['end'], fps)} 秒　{c['speaker']}「{c['text']}」" for c in lines
+            f"- {tsvtime(c['start'], c['end'], fps)} s  {c['speaker']}「{c['text']}」" for c in lines
         )
         write_once(dest / "录音稿.md", "\n".join(voc) + "\n")
 
@@ -484,33 +485,33 @@ def compile_plan(folder, out=None, strict=False):
     doc = [
         f"# {d['title']} · {d['version']}",
         "",
-        f"共 {len(shots)} 镜 · {total} 帧 · {seconds(total, fps)} 秒 · {fps} fps · {spec['width']} × {spec['height']} · {len(lines)} 条对白",
+        f"{len(shots)} shots · {total} frames · {seconds(total, fps)} seconds · {fps} fps · {spec['width']} × {spec['height']} · {len(lines)} lines of dialogue",
         "",
-        "修改源制作单后重新生成。所有区间含首帧，不含尾帧。台词跨镜时无需重读。",
+        "Regenerate after editing the source plan. Intervals include the first frame and exclude the end frame. Read lines spanning cuts only once.",
         "",
     ]
     if lines:
-        doc += ["[逐句录音稿](录音稿.md) · [字幕](逐帧字幕.srt)", ""]
+        doc += ["[Recording script by line](录音稿.md) · [Subtitles](逐帧字幕.srt)", ""]
     doc += [
-        "[分镜表](分镜表.csv) · [事实表](事实表.csv) · [声音点位](声音点位.csv) · [结构化时间线](timeline.json)",
+        "[Shot list](分镜表.csv) · [Facts](事实表.csv) · [Sound cues](声音点位.csv) · [Structured timeline](timeline.json)",
         "",
-        "## 本期问题",
+        "## Episode question",
         "",
     ]
     for k, name in [
-        ("question", "提问"),
-        ("guess", "直觉"),
-        ("test", "实验"),
-        ("answer", "结论"),
-        ("limit", "边界"),
-        ("return", "回扣"),
+        ("question", "Question"),
+        ("guess", "Intuition"),
+        ("test", "Experiment"),
+        ("answer", "Conclusion"),
+        ("limit", "Limits"),
+        ("return", "Callback"),
     ]:
-        doc.append(f"- **{name}**　{d['story'].get(k) or '待填'}")
+        doc.append(f"- **{name}**  {d['story'].get(k) or 'To fill in'}")
     doc += [
         "",
-        "## 按时间拍",
+        "## Shooting schedule",
         "",
-        "| 起止秒 | 镜头 | 动作和结果 | 运镜 | 关键声画点 |",
+        "| Time in seconds | Shot | Action and result | Camera movement | Key visual and sound cues |",
         "|---|---|---|---|---|",
     ]
     for r in rows:
@@ -522,7 +523,7 @@ def compile_plan(folder, out=None, strict=False):
                     tsvtime(r[3], r[4], fps),
                     r[0] + " " + r[2],
                     r[9] or r[8],
-                    r[10] or "待定",
+                    r[10] or "Undecided",
                     r[16] or r[15],
                 ]
             )
@@ -530,23 +531,23 @@ def compile_plan(folder, out=None, strict=False):
         )
     doc += [
         "",
-        "## 复核",
+        "## Review",
         "",
-        f"待填 {len(pending)} 项。字段齐全只说明结构完整，事实、听感与连贯性还要单独检查。",
+        f"{len(pending)} items missing. Complete fields establish structure alone. Check facts, sound and continuity separately.",
         "",
     ]
     doc += ["- " + w for w in pending + review]
     doc += [
         "",
-        "- [ ] 静音看懂哪个条件发生了变化",
-        "- [ ] 只听能复述问题、依据和结论",
-        "- [ ] 带前后镜检查最高风险动作和声音",
-        "- [ ] 登记全片及关键段实测，复核交付入口",
+        "- [ ] Watch muted and identify which condition changed",
+        "- [ ] Listen without watching and restate the question, evidence and conclusion",
+        "- [ ] Check the riskiest action and sound with neighboring shots",
+        "- [ ] Record measurements for the full film and key segments and verify where to access the deliverables",
         "",
     ]
     write_once(dest / "执行单.md", "\n".join(doc))
     print(
-        f"{dest} · {len(shots)} 镜，{total} 帧，{len(lines)} 条对白，{len(pending)} 项待填，{len(review)} 项复看。"
+        f"{dest} · {len(shots)} shots, {total} frames, {len(lines)} lines of dialogue, {len(pending)} missing items, {len(review)} review flags."
     )
     return dest
 
@@ -559,6 +560,7 @@ def changes(old, new):
     changed_facts = {
         x["id"] for x in a["facts"] + b["facts"] if x not in a["facts"] or x not in b["facts"]
     }
+    # The JSON report uses stable Chinese keys and reason codes.
     changes = []
     neighbours = set()
     for i, s in enumerate(B):
@@ -620,5 +622,5 @@ def changes(old, new):
         "涉及镜头": changes,
         "移除镜头": removed,
         "相邻接缝": sorted(neighbours - {k for k, v in changes}),
-        "说明": "依据制作单定位。相同字段不能证明底片、声音或成片像素相同。",
+        "说明": "Changes are based on the episode plan. Identical fields cannot establish that source footage, audio or final pixels match.",
     }

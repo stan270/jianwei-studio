@@ -26,7 +26,7 @@ from episode import (
 
 def program(name):
     path = shutil.which(name)
-    need(path, f"缺少 {name}，请检查 PATH。选题、编排和比对只需 Python。")
+    need(path, f"Cannot find {name}. Check PATH. Topic selection, planning and comparison require only Python.")
     return path
 
 
@@ -40,7 +40,7 @@ def run(args, cwd=None, binary=False):
     )
     msg = p.stderr.decode("utf8", "replace")
     if p.returncode:
-        raise Issue(f"{args[0]} 返回 {p.returncode}。\n{msg[-1450:]}")
+        raise Issue(f"{args[0]} exited with status {p.returncode}.\n{msg[-1450:]}")
     return (p.stdout if binary else p.stdout.decode("utf8", "replace")), msg
 
 
@@ -54,7 +54,7 @@ def ff(*args, cwd=None, level="error", binary=False):
 
 def local(p):
     p = Path(p).resolve()
-    need(p.is_file(), f"文件不存在 {p}")
+    need(p.is_file(), f"File does not exist at {p}")
     return p
 
 
@@ -70,14 +70,14 @@ def doctor():
         info[cmd] = run([cmd, "-version"])[0].splitlines()[0]
     filters = ff("-filters")[0]
     enc = ff("-encoders")[0]
-    for label, items, raw in [
-        ("滤镜", "ass scale setparams blackdetect freezedetect loudnorm showinfo", filters),
-        ("编码器", "libx264 aac", enc),
+    for label, category, items, raw in [
+        ("滤镜", "filters", "ass scale setparams blackdetect freezedetect loudnorm showinfo", filters),
+        ("编码器", "encoders", "libx264 aac", enc),
     ]:
         missing = [n for n in items.split() if not re.search(r"\s" + n + r"\s", raw)]
-        need(not missing, f"{label}缺少 {' '.join(missing)}")
+        need(not missing, f"Missing {category} ({' '.join(missing)})")
         info[label] = items
-    info["提示"] = "导出字幕还需要本机能显示中文的字体。Blender 仅在采用三维制作时需要。"
+    info["提示"] = "Subtitle export also requires an installed font with Chinese glyphs. Blender is only needed for 3D production."
     return info
 
 
@@ -143,10 +143,10 @@ def decoded(path, fps, with_audio=True, detect=True):
         level="info",
     )
     t = re.search(r"config in time_base:\s*(\d+/\d+)", log)
-    need(t, "没有读到画面时间基。检查 FFmpeg 的 showinfo 输出。")
+    need(t, "No video time base found. Check FFmpeg showinfo output.")
     tb = Fraction(t.group(1))
     stamps = [(int(n), int(pts)) for n, pts in re.findall(r"\bn:\s*(\d+)\s+pts:\s*(-?\d+)", log)]
-    need(stamps, "无法读取逐帧时间戳")
+    need(stamps, "Cannot read frame timestamps")
     wrong = [i for i, (n, p) in enumerate(stamps) if i != n or abs(p * tb - Fraction(i, fps)) > tb / 2]
     flags = [
         line.split("]", 1)[-1].strip()
@@ -171,7 +171,7 @@ def loudness(path, start, end, fps):
     _, log = ff(*inp(path), "-map", "0:a:0", "-vn", "-af", chain, "-f", "null", "-", level="info")
     m = re.search(r'\{[^{}]*"input_i"[^{}]*\}', log)
     if not m:
-        raise Issue("未读到响度测量结果，请检查 FFmpeg loudnorm。")
+        raise Issue("No loudness measurements found. Check FFmpeg loudnorm.")
     raw = json.loads(m.group(0))
 
     def value(k):
@@ -188,6 +188,22 @@ def validate_srt(path, doc):
     return norm(local(path).read_text("utf-8-sig")) == norm(srt(doc))
 
 
+# Keep the JSON check identifiers stable while displaying English labels.
+CHECK_NAMES = {
+    "画幅": "Picture dimensions",
+    "解码总帧": "Decoded frame count",
+    "逐帧时码": "Frame timestamps",
+    "成片编码": "Video encoding",
+    "BT.709 标记": "BT.709 tags",
+    "音轨": "Audio track",
+    "片长": "Film duration",
+    "声音起点与片长": "Audio start and duration",
+    "MP4 头部前置": "MP4 fast start",
+    "外部 SRT 与制作单逐条一致": "External SRT matches the plan line by line",
+    "有声片具有可测信号": "Measurable signal for a film with sound",
+}
+
+
 def qc(folder, path, out=None, sub=None):
     root, d, _shots, pending, warnings = load(folder)
     path = local(path)
@@ -198,9 +214,9 @@ def qc(folder, path, out=None, sub=None):
     meta = probe(path)
     v = stream(meta, "video")
     a = stream(meta, "audio")
-    need(v, "未找到视频流")
+    need(v, "No video stream found")
     digest = sha(path)
-    print(f"全片解码 {path.name}", flush=True)
+    print(f"Decoding the entire film {path.name}", flush=True)
     vis = decoded(path, fps, bool(a))
     front = faststart(path)
     checks = {
@@ -225,22 +241,22 @@ def qc(folder, path, out=None, sub=None):
         checks["外部 SRT 与制作单逐条一致"] = validate_srt(sub, d)
     levels = []
     if a:
-        for part in [{"name": "全片", "start": 0, "end": n}, *d["listen"]]:
+        for part in [{"name": "Full film", "start": 0, "end": n}, *d["listen"]]:
             levels.append(dict(name=part["name"], **loudness(path, part["start"], part["end"], fps)))
         if levels[0]["input_tp"] is None and d["voice"].get("mode") != "silent":
             checks["有声片具有可测信号"] = False
     bad = [k for k, vv in checks.items() if not vv]
     flags = list(vis["review"])
     if not sub and d["lines"]:
-        flags.append("未指定外部字幕，需另外核对时间和文字。")
+        flags.append("No external subtitles specified. Check timing and text separately.")
     for item in levels:
         if item["input_i"] is None:
-            flags.append(item["name"] + " 无可测综合响度，检查静音或片段过短。")
+            flags.append(item["name"] + " has no measurable integrated loudness. Check for silence or a segment that is too short.")
         if item["input_tp"] is not None and item["input_tp"] >= 0:
-            flags.append(item["name"] + " 真峰值达到或超过 0 dBTP，请检查削波。")
+            flags.append(item["name"] + " reaches or exceeds 0 dBTP true peak. Check for clipping.")
 
     def show(n):
-        return f"{n:.2f}" if n is not None else "无读数"
+        return f"{n:.2f}" if n is not None else "No reading"
 
     key = content_id(d)
     report = {
@@ -263,22 +279,22 @@ def qc(folder, path, out=None, sub=None):
     report["subtitles_sha256"] = sha(sub) if sub else None
     dest = Path(out).resolve() if out else root / "验收" / f"{key}-{digest[:8]}-{content_id(report)[:6]}"
     desc = [
-        "# " + d["title"] + " · 文件检查",
+        "# " + d["title"] + " · File checks",
         "",
-        f"{path.name}　·　{path.stat().st_size / 1e6:.2f} MB　·　制作单 {key}",
+        f"{path.name} · {path.stat().st_size / 1e6:.2f} MB · Episode {key}",
         "",
-        f"实际解码 {vis['frames']} 帧，计划 {n} 帧。{v['width']} × {v['height']}，{v['avg_frame_rate']} fps。"
-        + ("有 " + str(len(bad)) + " 项不符。" if bad else "已执行的格式与时间检查均通过。"),
+        f"Decoded {vis['frames']} frames of {n} planned. {v['width']} × {v['height']}, {v['avg_frame_rate']} fps. "
+        + (f"{len(bad)} checks failed." if bad else "All format and timing checks performed passed."),
         "",
-        "以下只验证文件和时码。画面含义、声音表演、手机可读性和平台效果需要另看。",
+        "These checks cover only files and timing. Review visual meaning, vocal performance, phone readability and platform results separately.",
         "",
-        "## 文件",
+        "## File",
         "",
-        *[f"- {'通过' if ok else '不符'}　{k}" for k, ok in checks.items()],
+        *[f"- {'Pass' if ok else 'Fail'}  {CHECK_NAMES[k]}" for k, ok in checks.items()],
         "",
-        "## 从本文件的混音测得",
+        "## Measurements from this file’s mix",
         "",
-        "| 片段 | 秒 | 综合响度 LUFS | 真峰值 dBTP |",
+        "| Segment | Seconds | Integrated loudness (LUFS) | True peak (dBTP) |",
         "|---|---|---:|---:|",
     ]
     for x in levels:
@@ -287,20 +303,20 @@ def qc(folder, path, out=None, sub=None):
         )
     desc += [
         "",
-        "区间按 48 kHz 采样点截取。响度来自输入测量，未修改素材。短段读数只用于定位和比较。",
+        "Intervals use 48 kHz sample boundaries. Loudness was measured on the unmodified input. Use short readings only to locate and compare issues.",
         "",
-        "## 待人复看",
+        "## Manual review",
         "",
     ]
-    desc += [f"- {x}" for x in (flags or ["本次没有黑场、停帧或测量告警。仍须实看剪辑和声音。"])]
+    desc += [f"- {x}" for x in (flags or ["No black frames, freezes or measurement warnings detected. You must still review the edit and sound."])]
     desc += [
-        f"- 制作单另有 {len(pending)} 项待填，{len(warnings)} 项提示。",
-        "- [ ] 关声音，能指出发生改变的条件、动作和结果",
-        "- [ ] 只听声音，能分辨每个数字、单位和气口",
-        "- [ ] 带前后镜连看，检查接缝、字幕遮挡、高潮和尾音",
-        "- [ ] 用目标设备复核亮度、字号、声音和平台遮挡",
+        f"- The episode plan also has {len(pending)} missing items and {len(warnings)} warnings.",
+        "- [ ] Watch muted and identify the changed condition, action and result",
+        "- [ ] Listen without watching and distinguish every number, unit and breath pause",
+        "- [ ] Watch with neighboring shots to check cuts, subtitle obstruction, the climax and trailing sounds",
+        "- [ ] Check brightness, text size, audio and platform overlays on the target device",
         "",
-        "[原始数据](检查.json)",
+        "[Raw data](检查.json)",
         "",
         "SHA-256　" + digest,
         "",
@@ -308,11 +324,11 @@ def qc(folder, path, out=None, sub=None):
     write_once(dest / "检查.json", plain(report))
     write_once(dest / "检查.md", "\n".join(desc))
     print(
-        f"{dest} · {len(checks) - len(bad)}/{len(checks)} 项技术检查通过，{len(flags)} 个复看提示。",
+        f"{dest} · {len(checks) - len(bad)}/{len(checks)} technical checks passed, {len(flags)} review flags.",
         flush=True,
     )
     if bad:
-        raise Issue("不符合当前交付规格的项目有 " + "、".join(bad) + "。详情见检查.md。")
+        raise Issue("Failed delivery checks for " + ", ".join(CHECK_NAMES[k] for k in bad) + ". See 检查.md for details.")
     return report
 
 
@@ -323,9 +339,9 @@ def image_source(path, spec):
         files = {f.name for f in path.glob("*.png")}
         expected = {f"{i:06d}.png" for i in range(n)}
         diff = sorted(expected ^ files)
-        need(not diff, "底片序列应从 000000.png 起连续编号。差异如 " + "、".join(diff[:4]))
+        need(not diff, "Number the picture sequence consecutively from 000000.png. Example discrepancies include " + ", ".join(diff[:4]))
         v = stream(probe(path / "000000.png"), "video")
-        need(v and (v["width"], v["height"]) == (w, h), "第一帧与制作单画幅不符。")
+        need(v and (v["width"], v["height"]) == (w, h), "First frame dimensions differ from the episode plan.")
         # Reject isolated wrong resolutions and missing PNG headers before encoding.
         for name in sorted(expected):
             with (path / name).open("rb") as p:
@@ -334,7 +350,7 @@ def image_source(path, spec):
                 sig[:8] == b"\x89PNG\r\n\x1a\n"
                 and len(sig) == 24
                 and struct.unpack(">II", sig[16:]) == (w, h),
-                f"{name} 不是指定尺寸的 PNG",
+                f"{name} is not a PNG of the required dimensions",
             )
         return [
             "-protocol_whitelist",
@@ -347,14 +363,14 @@ def image_source(path, spec):
             path / "%06d.png",
         ]
     v = stream(probe(path), "video")
-    need(v and (v["width"], v["height"]) == (w, h), f"底片应为 {w} × {h}")
-    need(rate(v) == fps, "底片帧率与制作单不一致。")
+    need(v and (v["width"], v["height"]) == (w, h), f"Picture dimensions must be {w} × {h}")
+    need(rate(v) == fps, "Picture frame rate differs from the episode plan.")
     if "nb_frames" in v:
-        need(int(v["nb_frames"]) == n, "底片总帧数与制作单不一致。")
-    need(v.get("color_space") in (None, "bt709", "gbr", "rgb"), "请先将底片转换到目标 BT.709 色彩空间。")
-    need(v.get("color_transfer") not in ("smpte2084", "arib-std-b67"), "请在调色阶段将 HDR 映射到 SDR。")
+        need(int(v["nb_frames"]) == n, "Picture frame count differs from the episode plan.")
+    need(v.get("color_space") in (None, "bt709", "gbr", "rgb"), "Convert the picture to the target BT.709 color space first.")
+    need(v.get("color_transfer") not in ("smpte2084", "arib-std-b67"), "Map HDR to SDR during color grading.")
     check = decoded(path, fps, False, False)
-    need(check["frames"] == n and not check["bad_pts"], "底片逐帧时码或总帧数不匹配，先对齐再导出。")
+    need(check["frames"] == n and not check["bad_pts"], "Picture timestamps or frame count do not match. Align before export.")
     return inp(path)
 
 
@@ -363,15 +379,15 @@ def wav_track(path, spec, mix=False):
     a = stream(probe(path), "audio")
     need(
         path.suffix.lower() == ".wav" and a.get("codec_name", "").startswith("pcm_"),
-        "需要从零点起的 PCM WAV。",
+        "Supply a PCM WAV starting at zero.",
     )
     need(
         a.get("sample_rate") == "48000" and a.get("channels") in ((2,) if mix else (1, 2)),
-        "请使用 48 kHz 双声道总混。分镜预演也接受单声道。",
+        "Use a 48 kHz stereo final mix. Storyboard previews also accept mono.",
     )
     count = int(a["duration_ts"]) * rate(a, "time_base") * 48000
     target = spec["frames"] * (48000 // spec["fps"])
-    need(count == target, f"声音有 {count} 个采样点，需要 {target} 个。请先对齐，不会自动截断或补空白。")
+    need(count == target, f"Audio contains {count} samples and requires {target}. Align it first. No automatic trimming or padding is applied.")
     return inp(path)
 
 
@@ -400,7 +416,7 @@ def wrap(text, limit=15):
             continue
         cost = abs(width(left) - width(right)) - (5 if left[-1] in "，。！？、" else 0)
         splits.append((cost, left, right))
-    need(splits, "该句过长或无合适断点，请按实录拆成两句再输出。\n" + text)
+    need(splits, "This line is too long or has no suitable break. Split it into two lines using the recording before export.\n" + text)
     _, a, b = min(splits)
     return a.rstrip() + r"\N" + b.lstrip()
 
@@ -408,8 +424,8 @@ def wrap(text, limit=15):
 def ass(doc, shots, label, font):
     spec = doc["format"]
     w, h, fps = (spec[k] for k in ("width", "height", "fps"))
-    need(fps <= 100, "ASS 以百分之一秒计。此交付器只支持不超过 100 fps 的字幕。")
-    need(font and not any(x in font for x in "\r\n,{}\\"), "请给出有效的字体名称。")
+    need(fps <= 100, "ASS uses hundredths of a second. This exporter supports subtitles up to 100 fps.")
+    need(font and not any(x in font for x in "\r\n,{}\\"), "Supply a valid font name.")
     size = max(8, round(min(w * 0.058, h * 0.063)))
     thin = max(1, round(size * 0.055, 1))
     y = round(h * 0.145)
@@ -509,7 +525,7 @@ def extract(folder, path, out):
     for i, s in enumerate(shots):
         (dest / f"{i:06d}.jpg").rename(dest / (s["id"] + ".jpg"))
     write_once(dest / "取帧记录.json", plain(dict(zip((s["id"] for s in shots), points))))
-    print(f"{dest} · 取出每一镜靠近中点的一帧。")
+    print(f"{dest} · Extracted one frame near the midpoint of each shot.")
 
 
 def preview(folder, out, stills, audio, silent, font):
@@ -530,15 +546,15 @@ def preview(folder, out, stills, audio, silent, font):
             for ext in (".png", ".jpg", ".jpeg")
             if (source / (s["id"] + ext)).is_file()
         ]
-        need(len(candidates) == 1, f"{source} 中镜头 {s['id']} 应有且仅有一张同名 PNG 或 JPG。")
+        need(len(candidates) == 1, f"{source} must contain exactly one PNG or JPG named for shot {s['id']}.")
         images.append(candidates[0])
-    need(bool(silent) ^ bool(audio), "提供 --audio 或明确选择 --silent。")
+    need(bool(silent) ^ bool(audio), "Supply --audio or explicitly select --silent.")
     aud = (
         wav_track(audio, spec)
         if audio
         else ["-f", "lavfi", "-i", f"anullsrc=r=48000:cl=stereo,atrim=end_sample={n * (48000 // fps)}"]
     )
-    script = ass(d, shots, "静音预演" if silent else "分镜预演", font)
+    script = ass(d, shots, "Silent preview" if silent else "Storyboard preview", font)
     dest = fresh(out)
     (dest / "stills").mkdir()
     write_once(dest / "guide.ass", script)
@@ -573,7 +589,7 @@ def preview(folder, out, stills, audio, silent, font):
         cwd=dest,
     )
     result = decoded(video, fps, True, False)
-    need(result["frames"] == n and not result["bad_pts"], "预演的帧数或时间戳不符。")
+    need(result["frames"] == n and not result["bad_pts"], "Preview frame count or timestamps do not match.")
     write_once(
         dest / "预演记录.json",
         plain(
@@ -587,7 +603,7 @@ def preview(folder, out, stills, audio, silent, font):
             }
         ),
     )
-    print(f"{video} · {n} 帧。静帧排演只检验节拍、台词和剪点。")
+    print(f"{video} · {n} frames. A still preview checks only pacing, dialogue and cuts.")
     return video
 
 
@@ -596,10 +612,10 @@ def proof(folder, path, out, first, last, handles):
     spec = d["format"]
     fps = spec["fps"]
     ids = [s["id"] for s in shots]
-    need(first in ids and (last or first) in ids, "指定的镜头没有出现在制作单。")
+    need(first in ids and (last or first) in ids, "The specified shot is absent from the episode plan.")
     a = ids.index(first)
     b = ids.index(last or first)
-    need(0 <= a <= b and handles >= 0, "起镜应在尾镜之前，两侧镜数不得为负。")
+    need(0 <= a <= b and handles >= 0, "The first shot cannot follow the last. Extra shot counts must be nonnegative.")
     left = max(0, a - handles)
     right = min(len(ids) - 1, b + handles)
     lo = shots[left]["start"]
@@ -609,14 +625,14 @@ def proof(folder, path, out, first, last, handles):
     m = probe(src)
     v = stream(m, "video")
     track = stream(m, "audio")
-    need(v and track and rate(v) == fps, "带声段落需要同帧率的整片视频及音频。")
+    need(v and track and rate(v) == fps, "A proof with sound requires the full film at the same frame rate with audio.")
     need(
         abs(float(track.get("start_time", 0))) < 0.5 / fps
         and abs(float(track.get("duration", -1)) - spec["frames"] / fps) <= 1 / fps,
-        "整片的声音起点或时长不符。",
+        "Full film audio start or duration does not match.",
     )
     check = decoded(src, fps, False, False)
-    need(check["frames"] == spec["frames"] and not check["bad_pts"], "请先对齐整片与制作单。")
+    need(check["frames"] == spec["frames"] and not check["bad_pts"], "Align the full film with the episode plan first.")
     dest = fresh(out)
     target = dest / "带接缝试片.mp4"
     ff(
@@ -632,7 +648,7 @@ def proof(folder, path, out, first, last, handles):
         *encode(target, 17),
     )
     result = decoded(target, fps, True, False)
-    need(result["frames"] == hi - lo and not result["bad_pts"], "试片帧数或时码有误。")
+    need(result["frames"] == hi - lo and not result["bad_pts"], "Incorrect proof frame count or timestamps.")
     info = {
         "episode": content_id(d),
         "source": src.name,
@@ -645,7 +661,7 @@ def proof(folder, path, out, first, last, handles):
         "fps": fps,
     }
     write_once(dest / "试片范围.json", plain(info))
-    print(f"{target} · 原片 [{lo}, {hi})，含 {len(info['shots'])} 镜，共 {hi - lo} 帧。")
+    print(f"{target} · Source [{lo}, {hi}), {len(info['shots'])} shots, {hi - lo} frames.")
     return target
 
 
@@ -658,7 +674,7 @@ def export(folder, picture, mix, out, font, stems=None):
         wav_track(p, spec)
     source = image_source(picture, spec)
     if warnings:
-        print("制作单有复看提示。详情见执行单。", flush=True)
+        print("The episode plan has review flags. See 执行单.md for details.", flush=True)
     dest = fresh(out)
     write_once(dest / "episode.json", plain(d))
     encodes = [
@@ -684,7 +700,7 @@ def export(folder, picture, mix, out, font, stems=None):
             "1:a:0",
             *encode(dest / target, crf, code == "phone"),
         ]
-    print(f"编码 {len(encodes)} 份视频。输入底片自带声音不参与总混。", flush=True)
+    print(f"Encoding {len(encodes)} videos. Audio from the input picture is excluded from the final mix.", flush=True)
     _, log = ff(*source, *sound, "-filter_complex", graph, *outputs, cwd=dest, level="info")
     fonts = [line.split("]", 1)[-1].strip() for line in log.splitlines() if "fontselect:" in line]
     write_once(dest / "字体记录.txt", "\n".join(dict.fromkeys(fonts)) + "\n")
@@ -693,14 +709,14 @@ def export(folder, picture, mix, out, font, stems=None):
         for line in log.splitlines()
         if "failed to find any fallback" in line.lower() or "no usable font" in line.lower()
     ]
-    need(not missing, "字体缺失，检查字体记录和字幕。请换中文字体，换输出路径再导出。")
+    need(not missing, "Missing fonts. Check the font log and subtitles. Choose a Chinese font and export again to a new path.")
     if stems:
         for p, label in zip(stems, ("旁白", "配乐", "音效"), strict=True):
             dst = dest / "分轨" / (label + ".wav")
             dst.parent.mkdir(exist_ok=True)
             with local(p).open("rb") as src, dst.open("xb") as f:
                 shutil.copyfileobj(src, f)
-            need(sha(p) == sha(dst), "分轨副本与原件不一致。")
+            need(sha(p) == sha(dst), "Stem copy differs from the original.")
     issues = []
     for code, target, _ in encodes:
         try:
@@ -714,5 +730,5 @@ def export(folder, picture, mix, out, font, stems=None):
         if f.is_file():
             products.append(f"{sha(f)}  {f.relative_to(dest).as_posix()}")
     write_once(dest / "SHA256.txt", "\n".join(products) + "\n")
-    print(f"{dest} · 检查已完成。仍需核对实际字形、遮挡、听感和画面。")
+    print(f"{dest} · Checks complete. Still review actual glyphs, obstruction, sound and picture.")
     return dest
